@@ -214,6 +214,42 @@ The `Connector` protocol is three methods: `poll() -> list[JobSpec]`, `commit()`
   imports; `pip install "fusion-flow[drive]"` pulls the client libraries for the
   caller-side adapter.
 
+## Factory-Loop Nodes and the Scout Loop Template
+
+Reusable factory-loop nodes ship as handler factories over **injected service
+adapters** (the library ships mocks for tests, never HTTP clients — same pattern as
+the Drive transport). Chain: channel source pull -> guard admit -> cowork dispatch ->
+G1 gate -> evidence import.
+
+```python
+from fusion_flow import attach_scout_loop
+
+nodes = attach_scout_loop(
+    flow,
+    source=channel_source,  # source.pull() -> list[dict] raw materials
+    guard=guard_client,  # guard.admit_material(material) -> {"decision": "admitted"|"blocked", ...}
+    gates=gates_client,  # gates.create/query/decide (CAS via revision)
+    evidence=evidence_client,  # evidence.import_evidence(evidence) -> {"status": "imported"|"paused"}
+)
+flow.enqueue(JobSpec(kind="scout_pull", payload={}))
+```
+
+Contracts:
+
+- **Every node records an `evidence` event** (`node` in the data) — the event stream
+  alone reconstructs what the loop did.
+- **Blocked/paused fail visibly**: guard `blocked` routes a `scout_reject` job AND
+  fails the admit job; gate `paused`/`rejected` and evidence `paused` fail the job
+  with the reason on the job row. The library never auto-resumes — resuming is an
+  operator decision (retry/replay after fixing).
+- **Gate pending keeps the job queued**: `pending` raises a transient so backoff
+  re-checks the gate without operator action; `decide()` carries the queried
+  revision (CAS) — a stale revision fails and retries.
+- The standalone nodes (`AdmitNode`, `G1GateNode`, `EvidenceImportNode`) are usable
+  on their own; `attach_scout_loop` only wires the chain and registers the
+  `scout_pull` / `cowork_dispatch` handlers (dispatch is a handoff marker — cowork
+  owns DAG execution).
+
 ## Troubleshooting Quick Reference
 
 | Symptom | Check |

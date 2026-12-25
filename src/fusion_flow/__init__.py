@@ -17,6 +17,12 @@ from .errors import (
 from .event_bus import EventBus
 from .flow import Flow
 from .models import FlowEvent, Job, JobSpec, JobView, StatsSnapshot, SubTask, new_job_id
+from .nodes import (
+    AdmitNode,
+    EvidenceImportNode,
+    G1GateNode,
+    attach_scout_loop,
+)
 from .queue_service import QueueConfig, QueueService
 from .rate import RateLimiter, parse_rate
 from .retry import Backoff
@@ -48,6 +54,10 @@ __all__ = [
     "ConnectorRunner",
     "DriveClient",
     "DriveConnector",
+    "AdmitNode",
+    "G1GateNode",
+    "EvidenceImportNode",
+    "attach_scout_loop",
     "Backoff",
     "Clock",
     "RealClock",
