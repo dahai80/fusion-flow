@@ -192,6 +192,37 @@ flow.attach_connector(conn, name="drive", interval_s=60, kinds={"photo"})
   传输 client 由调用方注入——库本身零 Google import，`pip install "fusion-flow[drive]"`
   只为调用方侧的适配器装客户端库。
 
+## Factory-Loop 节点与 Scout Loop 模板
+
+工厂环的可复用节点以 handler 工厂形式提供，服务适配器全部**注入**（库只带测试
+mock，不带 HTTP client——与 Drive transport 同一模式）。链路：渠道源拉取 -> guard
+准入 -> cowork 派发 -> G1 门禁 -> 证据导入。
+
+```python
+from fusion_flow import attach_scout_loop
+
+nodes = attach_scout_loop(
+    flow,
+    source=channel_source,  # source.pull() -> list[dict] 原始素材
+    guard=guard_client,  # guard.admit_material(material) -> {"decision": "admitted"|"blocked", ...}
+    gates=gates_client,  # gates.create/query/decide（revision CAS）
+    evidence=evidence_client,  # evidence.import_evidence(evidence) -> {"status": "imported"|"paused"}
+)
+flow.enqueue(JobSpec(kind="scout_pull", payload={}))
+```
+
+契约要点：
+
+- **每个节点都记录 `evidence` 事件**（data 带 `node`）——仅凭事件流即可还原整环行为。
+- **blocked/paused 可见失败**：guard `blocked` 同时入队 `scout_reject` 拒绝分支任务并
+  使 admit 任务可见失败；gate `paused`/`rejected` 与 evidence `paused` 均使任务带原因
+  失败。库绝不自动恢复——恢复是操作员的决策（修复后 retry/replay）。
+- **gate pending 保持排队**：`pending` 抛瞬态异常走退避重查，无需人工；`decide()`
+  携带查询到的 revision（CAS）——revision 过期则失败重试。
+- 独立节点（`AdmitNode`、`G1GateNode`、`EvidenceImportNode`）可单独使用；
+  `attach_scout_loop` 只负责接线并注册 `scout_pull` / `cowork_dispatch` handler
+  （dispatch 仅为交接标记——DAG 执行归 cowork）。
+
 ## 故障排查速查表
 
 | 症状 | 排查 |

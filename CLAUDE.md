@@ -41,6 +41,9 @@ src/fusion_flow/
 ├── connector.py       # Connector protocol + ConnectorRunner (backpressure/isolation)
 ├── connectors/
 │   └── drive.py       # DriveConnector: changes.list polling, pageToken in flow_kv
+├── nodes/             # factory-loop nodes: admit / G1 gate / evidence import + scout loop
+│                      # template; adapters injected (mocks in tests), evidence event per node,
+│                      # blocked/paused fail visible (PermanentError), gate pending = transient retry
 ├── flow.py            # Flow facade + WorkerLock (sidecar file lock) + run() lifecycle
 └── cli.py             # argparse ops surface
 ```
