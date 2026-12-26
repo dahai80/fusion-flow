@@ -5,6 +5,11 @@ from .common import fail_visible, record_evidence
 
 logger = logging.getLogger("fusion_flow")
 
+# SOURCE OF TRUTH: import statuses ("imported" | "paused") are owned by
+# fusion-evidence's documented import contract. The strings below mirror
+# that contract; changes go through fusion-evidence first, then this file.
+EVIDENCE_STATUSES = ("imported", "paused")
+
 
 class EvidenceImportNode:
     # Calls fusion-evidence import through an INJECTED adapter. Adapter
@@ -37,7 +42,9 @@ class EvidenceImportNode:
         if status == "paused":
             raise fail_visible("evidence_import", "service paused; operator resume required")
         if status != "imported":
-            raise fail_visible("evidence_import", f"unknown status {status!r}")
+            raise fail_visible(
+                "evidence_import", f"unknown status {status!r} (known: {EVIDENCE_STATUSES})"
+            )
         return f"ref://evidence/{result.get('import_id', ctx.job.id)}"
 
 

@@ -162,12 +162,19 @@ async def test_gate_pending_retries_then_approved(db_path, fake_clock):
     try:
         async with flow.run():
             flow.enqueue(JobSpec(kind="scout_pull", payload={}))
-            await _wait_until(lambda: len(evidence.imported) >= 1)
+            # ack commits one beat after the handler returns, so wait on the
+            # job row, not on the adapter side effect alone.
+            await _wait_until(
+                lambda: any(
+                    j.kind == "g1_gate" and j.status == "succeeded"
+                    for j in flow.list_jobs(limit=50)
+                )
+            )
             # pending attempt consumed a retry, final attempt approved
             assert len(gates.decisions) == 1
-            admit_job = next(j for j in flow.list_jobs(kind="g1_gate", limit=10))
-            assert admit_job.status == "succeeded"
-            assert admit_job.attempts >= 1
+            gate_job = next(j for j in flow.list_jobs(kind="g1_gate", limit=10))
+            assert gate_job.status == "succeeded"
+            assert gate_job.attempts >= 1
     finally:
         flow.close()
 

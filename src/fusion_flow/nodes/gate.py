@@ -6,6 +6,12 @@ from .common import fail_visible, record_evidence, retry_later
 
 logger = logging.getLogger("fusion_flow")
 
+# SOURCE OF TRUTH: gate states and decide() verbs are owned by fusion-harness's
+# documented gates API (gates.create/query/decide, CAS via revision). The
+# strings below mirror that contract; fusion-ai consumers must not invent new
+# states here — changes go through fusion-harness first, then this file.
+GATE_STATES = ("pending", "paused", "approved", "rejected")
+
 
 class G1GateNode:
     # Calls fusion-harness gates.create/query/decide through an INJECTED
@@ -51,7 +57,9 @@ class G1GateNode:
         if state == "paused":
             raise fail_visible("g1_gate", f"gate {gate_id} paused; operator resume required")
         if state not in ("approved", "rejected"):
-            raise fail_visible("g1_gate", f"gate {gate_id} unknown state {state!r}")
+            raise fail_visible(
+                "g1_gate", f"gate {gate_id} unknown state {state!r} (known: {GATE_STATES})"
+            )
         revision = state_info.get("revision")
         await self.gates.decide(gate_id, state, expect_revision=revision)
         if state == "rejected":
