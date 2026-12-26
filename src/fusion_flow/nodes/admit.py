@@ -6,6 +6,12 @@ from .common import fail_visible, record_evidence
 
 logger = logging.getLogger("fusion_flow")
 
+# SOURCE OF TRUTH: admit decisions ("admitted" | "blocked" + "blocked_scope")
+# are owned by fusion-guard's documented POST /v1/admit/material contract.
+# The strings below mirror that contract; changes go through fusion-guard
+# first, then this file.
+ADMIT_DECISIONS = ("admitted", "blocked")
+
 DEFAULT_REJECT_KIND = "scout_reject"
 
 
@@ -62,7 +68,7 @@ class AdmitNode:
             )
             raise fail_visible("admit", f"scope={scope}")
         if decision != "admitted":
-            raise fail_visible("admit", f"unknown decision {decision!r}")
+            raise fail_visible("admit", f"unknown decision {decision!r} (known: {ADMIT_DECISIONS})")
         admit_id = result.get("admit_id", ctx.job.id)
         if self.next_kind:
             self.flow.enqueue(
